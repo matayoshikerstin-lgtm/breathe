@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>呼吸 · 冥想</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@300;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #2c3e50;
+            --circle-color: #ecf0f1;
+            --text-color: #fff;
+            --accent-color: #81ecec;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--bg-color); /* 备用背景色 */
+            color: var(--text-color);
+            font-family: 'Nunito', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 1s ease;
+            overflow: hidden;
+        }
+
+        /* 视频背景 */
+        #bg-video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: -1;
+            opacity: 0.6; /* 稍微暗一点，确保文字清晰 */
+            transition: opacity 1s ease;
+        }
+        
+        /* 遮罩层，统一色调 */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.4);
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: calc(100vh - 140px); /* 留出底部空间 */
+            width: 100%;
+            position: relative;
+            z-index: 10;
+            pointer-events: none;
+        }
+        
+        .circle-container {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 0; 
+            cursor: pointer;
+            z-index: 50;
+            pointer-events: auto;
+        }
+
+        /* 呼吸球样式 */
+        .circle {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 15px solid var(--accent-color); /* 明显的边框 */
+            box-shadow: 0 0 30px var(--accent-color), inset 0 0 20px var(--accent-color); /* 内外发光 */
+            z-index: 10;
+            transition: all 0.5s ease-out;
+            background: rgba(255, 255, 255, 0.05); /* 轻微背景 */
+        }
+
+        .gradient-circle {
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%; /* 相对于 container 300px */
+            height: 200%;
+            border-radius: 50%;
+            background: radial-gradient(circle, var(--accent-color) 0%, transparent 60%);
+            opacity: 0.15;
+            z-index: 5;
+            transition: all 0.5s ease-out;
+            pointer-events: none;
+            transform: translate(25%, 25%); /* 修正位置 */
+        }
+        
+        /* 修正 gradient 位置：container 300x300. gradient 应该多大？
+           如果 gradient 是 600x600 (200%), top -50% (-150px) 
+           位置应该是居中的。
+           transform translate 不需要。
+        */
+
+        .text {
+            position: relative;
+            z-index: 20;
+            font-size: 1.8rem;
+            color: #fff;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+            pointer-events: none;
+            font-weight: 600;
+            letter-spacing: 2px;
+        }
+
+        /* 模式选择 */
+        .controls {
+            position: relative; /* 不再是 absolute */
+            height: 140px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 20px;
+            z-index: 200;
+            pointer-events: auto;
+            width: 100%;
+        }
+
+        .mode-container {
+            display: flex;
+            gap: 15px;
+        }
+
+        .sound-controls {
+            display: flex;
+            gap: 15px;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 8px 16px;
+            border-radius: 30px;
+        }
+
+        .sound-btn {
+            background: transparent;
+            border: none;
+            color: #fff;
+            font-size: 1.2rem;
+            cursor: pointer;
+            opacity: 0.5;
+            transition: all 0.2s;
+        }
+
+        .sound-btn:hover {
+            opacity: 0.8;
+            transform: scale(1.1);
+        }
+
+        .sound-btn.active {
+            opacity: 1;
+            transform: scale(1.2);
+        }
+
+        .mode-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+            backdrop-filter: blur(5px);
+        }
+
+        .mode-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .mode-btn.active {
+            background: var(--accent-color);
+            color: #2c3e50;
+            border-color: var(--accent-color);
+            font-weight: 600;
+        }
+
+        /* 倒计时 */
+        .timer {
+            position: absolute;
+            top: 30px;
+            right: 30px;
+            font-size: 1.5rem;
+            font-weight: 300;
+            opacity: 0.8;
+            cursor: pointer; /* 变成手型 */
+            transition: all 0.3s;
+            padding: 5px 10px;
+            border-radius: 5px;
+            z-index: 100;
+        }
+        
+        .timer:hover {
+            opacity: 1;
+            background: rgba(255, 255, 255, 0.1);
+            transform: scale(1.1);
+        }
+
+        /* 暂停时的遮罩层效果（可选） */
+        .paused .circle-container {
+            opacity: 0.7;
+            transform: scale(0.95);
+            transition: all 0.5s;
+        }
+        .grow {
+            animation: grow 4s linear forwards; /* 时间由 JS 覆盖 */
+        }
+        .shrink {
+            animation: shrink 4s linear forwards; /* 时间由 JS 覆盖 */
+        }
+
+        @keyframes grow {
+            from { transform: scale(1); }
+            to { transform: scale(1.3); }
+        }
+
+        @keyframes shrink {
+            from { transform: scale(1.3); }
+            to { transform: scale(1); }
+        }
+
+        /* 指针（可选，或者用纯缩放更极简） */
+        .pointer-container {
+            display: none; /* 先隐藏，做极简版 */
+        }
+    </style>
+</head>
+<body>
+    <video id="bg-video" autoplay loop muted playsinline src="https://assets.mixkit.co/videos/32686/32686-720.mp4"></video>
+    <div class="overlay"></div>
+    <div class="timer" id="timer" title="点击重置时间">05:00</div>
+
+    <div class="container">
+        <div class="circle-container">
+            <div class="circle" id="circle"></div>
+            <div class="gradient-circle" id="gradient"></div>
+            <div class="text" id="text">准备开始</div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <div class="mode-container">
+            <button class="mode-btn active" data-mode="relax">简单放松</button>
+            <button class="mode-btn" data-mode="478">4-7-8 助眠</button>
+            <button class="mode-btn" data-mode="box">盒子呼吸</button>
+        </div>
+        <div class="sound-controls">
+            <button class="sound-btn" data-sound="rain" title="雨声">🌧️</button>
+            <button class="sound-btn" data-sound="ocean" title="海浪">🌊</button>
+            <button class="sound-btn active" data-sound="off" title="静音">🔇</button>
+        </div>
+    </div>
+
+    <audio id="audio-rain" loop src="https://bigsoundbank.com/UPLOAD/mp3/1290.mp3"></audio>
+    <audio id="audio-ocean" loop src="https://bigsoundbank.com/UPLOAD/mp3/1046.mp3"></audio>
+
+    <script>
+        const circle = document.getElementById('circle');
+        const text = document.getElementById('text');
+        const gradient = document.getElementById('gradient');
+        const timerEl = document.getElementById('timer'); // 添加 timerEl
+        const soundBtns = document.querySelectorAll('.sound-btn');
+        const btns = document.querySelectorAll('.mode-btn');
+        const bgVideo = document.getElementById('bg-video');
+        let currentSound = null;
+
+        // 视频资源
+        const videos = {
+            'off': 'https://assets.mixkit.co/videos/32686/32686-720.mp4', // 默认：森林
+            'rain': 'https://assets.mixkit.co/videos/2716/2716-720.mp4', // 雨天
+            'ocean': 'https://assets.mixkit.co/videos/4078/4078-720.mp4' // 海浪
+        };
+
+        // 倒计时点击事件：重置
+        timerEl.addEventListener('click', (e) => {
+            e.stopPropagation(); // 防止触发 body 点击
+            pause();
+            timeLeft = 300;
+            updateTimerDisplay();
+            text.innerText = '时间已重置\n点击开始';
+        });
+
+        
+        // 模式配置 (单位: 毫秒)
+        const modes = {
+            'relax': { breatheIn: 4000, hold: 0, breatheOut: 4000, hold2: 0, color: '#81ecec', bg: '#2c3e50', text: '简单放松' },
+            '478': { breatheIn: 4000, hold: 7000, breatheOut: 8000, hold2: 0, color: '#a29bfe', bg: '#2d3436', text: '4-7-8 呼吸' },
+            'box': { breatheIn: 4000, hold: 4000, breatheOut: 4000, hold2: 4000, color: '#ffeaa7', bg: '#1e272e', text: '盒子呼吸' }
+        };
+
+        let currentMode = 'relax';
+        let isRunning = false;
+        let timeoutIds = [];
+        let timerInterval = null;
+        let timeLeft = 300;
+
+        // 初始化
+        text.innerText = '点击开始';
+        
+
+        // 移除旧的 body 事件监听 (这部分代码会被新代码覆盖)
+        // document.body.addEventListener('click', ...)
+
+        function togglePlay() {
+            if (isRunning) {
+                pause();
+            } else {
+                start();
+            }
+        }
+
+        function start() {
+            // 如果时间已到，自动重置
+            if (timeLeft === 0) {
+                timeLeft = 300;
+                updateTimerDisplay();
+            }
+
+            isRunning = true;
+            document.body.classList.remove('paused');
+            text.innerText = '准备...';
+            
+            // 恢复声音
+            if (currentSound && currentSound.paused) {
+                currentSound.play().catch(() => {});
+            }
+
+            // 启动倒计时
+            if (!timerInterval) {
+                timerInterval = setInterval(() => {
+                    if (timeLeft > 0) {
+                        timeLeft--;
+                        updateTimerDisplay();
+                    } else {
+                        pause(); // 时间到自动暂停
+                        text.innerText = '完成';
+                    }
+                }, 1000);
+            }
+
+            // 启动呼吸循环
+            breathLoop();
+        }
+
+        function pause() {
+            isRunning = false;
+            document.body.classList.add('paused');
+            text.innerText = '已暂停\n点击继续';
+            
+            // 停止倒计时
+            clearInterval(timerInterval);
+            timerInterval = null;
+
+            // 清除呼吸定时器
+            timeoutIds.forEach(id => clearTimeout(id));
+            timeoutIds = [];
+
+            // 重置动画状态
+            circle.style.transition = 'transform 0.5s ease-out';
+            gradient.style.transition = 'transform 0.5s ease-out';
+            circle.style.transform = 'scale(1)';
+            gradient.style.transform = 'scale(0.8)';
+
+            // 暂停声音
+            if (currentSound) {
+                currentSound.pause();
+            }
+        }
+
+        function updateTimerDisplay() {
+            const m = Math.floor(timeLeft / 60).toString().padStart(2, '0');
+            const s = (timeLeft % 60).toString().padStart(2, '0');
+            timerEl.innerText = `${m}:${s}`;
+        }
+
+        function setMode(mode) {
+            const wasRunning = isRunning; // 记录切换前的状态
+            currentMode = mode;
+            
+            // 暂停旧的，准备新的
+            pause();
+            
+            // 更新样式
+            const config = modes[mode];
+            document.documentElement.style.setProperty('--accent-color', config.color);
+            document.documentElement.style.setProperty('--bg-color', config.bg);
+            
+            // 重置时间
+            timeLeft = 300; 
+            updateTimerDisplay();
+
+            // 如果之前在运行，或者为了方便直接开始，我们可以选择自动开始
+            // 这里我们设计为：切换模式后，重置为“暂停待命”状态，文字提示点击开始
+            // 这样用户能明确知道模式变了
+            text.innerText = config.text + '\n点击开始'; 
+        }
+
+        function breathLoop() {
+            if (!isRunning) return;
+            
+            const config = modes[currentMode];
+            const { breatheIn, hold, breatheOut, hold2 } = config;
+            const totalTime = breatheIn + hold + breatheOut + hold2;
+
+            // 吸气
+            text.innerText = '吸气...';
+            circle.style.transition = `transform ${breatheIn}ms ease-in-out`;
+            gradient.style.transition = `transform ${breatheIn}ms ease-in-out`;
+            circle.style.transform = 'scale(1.3)';
+            gradient.style.transform = 'scale(1.2)';
+
+            // 屏气 (吸气后)
+            timeoutIds.push(setTimeout(() => {
+                if (hold > 0) {
+                    text.innerText = '保持...';
+                }
+                
+                // 呼气
+                timeoutIds.push(setTimeout(() => {
+                    text.innerText = '呼气...';
+                    circle.style.transition = `transform ${breatheOut}ms ease-in-out`;
+                    gradient.style.transition = `transform ${breatheOut}ms ease-in-out`;
+                    circle.style.transform = 'scale(1)';
+                    gradient.style.transform = 'scale(0.8)';
+
+                    // 屏气 (呼气后，仅盒子呼吸)
+                    timeoutIds.push(setTimeout(() => {
+                        if (hold2 > 0) {
+                            text.innerText = '保持...';
+                        }
+                        
+                        // 下一轮
+                        timeoutIds.push(setTimeout(breathLoop, hold2));
+                    }, breatheOut));
+
+                }, hold));
+            }, breatheIn));
+        }
+
+        // 核心事件绑定
+        
+        // 1. 点击圆圈：开始/暂停
+        document.querySelector('.circle-container').addEventListener('click', (e) => {
+            // 不需要 stopPropagation，因为这是独立区域
+            togglePlay();
+        });
+
+        // 2. 模式切换按钮
+        btns.forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                // UI 更新
+                btns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                setMode(btn.dataset.mode);
+            });
+        });
+
+        // 3. 声音控制按钮
+        soundBtns.forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const sound = btn.dataset.sound;
+                
+                // UI 更新
+                soundBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+
+                // 切换视频背景
+                const videoSrc = videos[sound] || videos['off'];
+                if (bgVideo.src !== videoSrc) {
+                    bgVideo.style.opacity = 0; // 淡出
+                    setTimeout(() => {
+                        bgVideo.src = videoSrc;
+                        bgVideo.play().catch(e => console.log('Video play prevented:', e));
+                        bgVideo.style.opacity = 0.6; // 淡入
+                    }, 500); // 配合 CSS transition 1s, 这里用 0.5s 开始切换比较平滑
+                }
+
+                // 停止当前声音
+                if (currentSound) {
+                    currentSound.pause();
+                    currentSound.currentTime = 0;
+                }
+
+                // 播放新声音
+                if (sound !== 'off') {
+                    const audio = document.getElementById(`audio-${sound}`);
+                    audio.volume = 0.5;
+                    audio.play().catch(e => console.log('Autoplay prevented:', e));
+                    currentSound = audio;
+                } else {
+                    currentSound = null;
+                }
+            });
+        });
+
+        // 启动 (不再自动开始)
+        setMode('relax');
+    </script>
+</body>
+</html>
